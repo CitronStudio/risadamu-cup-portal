@@ -304,6 +304,7 @@ function renderTeamStandings(teamStandings, teamNames) {
       <td data-label="2着">${t.rankCounts[2]}</td>
       <td data-label="3着">${t.rankCounts[3]}</td>
       <td data-label="4着">${t.rankCounts[4]}</td>
+      <td data-label="減点" class="col-divider cell-chombo">${t.chombo || 0}</td>
     </tr>`
     )
     .join('');
@@ -316,13 +317,13 @@ function renderTeamStandings(teamStandings, teamNames) {
         <thead>
           <tr>
             <th class="col-rank">順位</th><th>チーム</th><th>合計</th><th>差</th>
-            <th>1着</th><th>2着</th><th>3着</th><th>4着</th>
+            <th>1着</th><th>2着</th><th>3着</th><th>4着</th><th class="col-divider">減点</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
       </table>
     </div>
-    ${totalChombo > 0 ? '<p class="hint-msg">※チョンボの減点は合計に反映済みです。</p>' : ''}`;
+    ${totalChombo > 0 ? '<p class="hint-msg">※チョンボの減点（1回につき-20）は合計に反映済みです。</p>' : ''}`;
 }
 
 // ---------- 大会詳細: 個人順位 ----------

@@ -378,6 +378,9 @@ table.data-table.sticky-head thead th.col-name {
 .cell-diff { color: var(--text-muted); }
 .rank-circle { color: var(--text-muted); font-size: 0.78em; }
 
+.col-divider { border-left: 1px solid var(--border); }
+.cell-chombo { color: #e57373; }
+
 .empty-msg, .hint-msg {
   color: var(--text-muted);
   font-size: 0.82rem;

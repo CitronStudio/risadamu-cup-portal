@@ -39,14 +39,33 @@ function normalizeTeam(rawRows) {
   return map;
 }
 
+// 各大会の個別シートは列名の表記ゆれ（日本語/英語、コード表記/正式名表記）があるため、
+// 候補の中から最初に値が入っている列を拾う。
+function pickField(row, candidates) {
+  for (const key of candidates) {
+    if (row[key] != null && row[key] !== '') return row[key];
+  }
+  return null;
+}
+
 // チョンボ回数を「大会番号 + チームコード」ごとに合計する。
 // 減点はチーム得点にのみ効き、個人得点には影響しない（大会運営のルール）。
-function normalizeDeductions(rawRows) {
+function normalizeDeductions(rawRows, teamNames = new Map()) {
+  const nameToCode = new Map();
+  for (const [code, name] of teamNames) nameToCode.set(name, code);
+
   const map = new Map();
   for (const r of rawRows) {
-    const tournamentNo = r['大会'] != null ? Number(r['大会']) : null;
-    const teamCode = r['チーム'] || '';
-    const chombo = r['チョンボ'] != null ? Number(r['チョンボ']) : 0;
+    const tournamentNoRaw = pickField(r, ['大会', '大会番号', 'Tournament']);
+    const tournamentNo = tournamentNoRaw != null ? Number(tournamentNoRaw) : null;
+
+    let teamCode = pickField(r, ['チーム', 'Tm', 'コード']);
+    if (!teamCode) {
+      const teamFullName = pickField(r, ['Team', 'チーム名']);
+      if (teamFullName) teamCode = nameToCode.get(teamFullName) || '';
+    }
+
+    const chombo = Number(pickField(r, ['チョンボ', 'Chombo']) ?? 0);
     if (tournamentNo == null || Number.isNaN(tournamentNo) || !teamCode || !chombo) continue;
     const k = deductionKey(tournamentNo, teamCode);
     map.set(k, (map.get(k) || 0) + chombo);
@@ -281,7 +300,7 @@ async function loadAllData() {
   const tournaments = normalizeInfo(infoRaw);
   const teamNames = normalizeTeam(teamRaw);
   const results = normalizeResults(resultRaw);
-  const deductions = normalizeDeductions(deductionRaw);
+  const deductions = normalizeDeductions(deductionRaw, teamNames);
   const career = computeCareerStats(results);
   const h2h = computeHeadToHead(results);
   const matchesByTournament = groupMatchesByTournament(results);
