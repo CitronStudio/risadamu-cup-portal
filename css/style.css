@@ -489,6 +489,12 @@ table.data-table.sticky-head thead th.col-name {
     width: min(1200px, 94vw);
   }
 
+  /* 個人成績ランキングは大会数が増えるほど列も増えていくため、
+     4Kディスプレイ等の広い画面ではさらに上限を上げて横スクロール幅を減らす。 */
+  .table-wrap.scroll-box.scroll-box-dynamic {
+    width: min(2000px, 92vw);
+  }
+
   /* 下部ナビは画面端いっぱいに広がると間延びするので、中央に寄せてコンパクトにする */
   nav.bottom-nav {
     justify-content: center;
