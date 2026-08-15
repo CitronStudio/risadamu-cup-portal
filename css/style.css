@@ -477,3 +477,25 @@ table.data-table.sticky-head thead th.col-name {
   font-size: 0.9rem;
   cursor: pointer;
 }
+
+/* ---------- PC表示（スマホ・タブレットの縦積みレイアウトは変えない） ---------- */
+@media (min-width: 860px) {
+  /* 横スクロールが発生する表（個人順位・個人成績ランキング）だけは
+     本文の720幅に縛られず、ブラウザ幅に合わせて広げる（読み物部分の幅はそのまま）。 */
+  .table-wrap.scroll-box {
+    position: relative;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(1200px, 94vw);
+  }
+
+  /* 下部ナビは画面端いっぱいに広がると間延びするので、中央に寄せてコンパクトにする */
+  nav.bottom-nav {
+    justify-content: center;
+    gap: 72px;
+  }
+  .nav-item {
+    flex: none;
+    width: 88px;
+  }
+}
