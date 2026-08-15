@@ -56,7 +56,7 @@ function normalizeDeductions(rawRows, teamNames = new Map()) {
 
   const map = new Map();
   for (const r of rawRows) {
-    const tournamentNoRaw = pickField(r, ['大会', '大会番号', 'Tournament']);
+    const tournamentNoRaw = pickField(r, ['大会No', '大会番号', '大会', 'Tournament']);
     const tournamentNo = tournamentNoRaw != null ? Number(tournamentNoRaw) : null;
 
     let teamCode = pickField(r, ['チーム', 'Tm', 'コード']);
@@ -65,7 +65,7 @@ function normalizeDeductions(rawRows, teamNames = new Map()) {
       if (teamFullName) teamCode = nameToCode.get(teamFullName) || '';
     }
 
-    const chombo = Number(pickField(r, ['チョンボ', 'Chombo']) ?? 0);
+    const chombo = Number(pickField(r, ['回数', 'チョンボ', 'Chombo']) ?? 0);
     if (tournamentNo == null || Number.isNaN(tournamentNo) || !teamCode || !chombo) continue;
     const k = deductionKey(tournamentNo, teamCode);
     map.set(k, (map.get(k) || 0) + chombo);
