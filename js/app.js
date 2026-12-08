@@ -5,6 +5,8 @@ const state = {
   loadError: null,
   h2hSort: { key: 'games', dir: 'desc' },
   rankingSort: { key: 'totalPoint', dir: 'desc' },
+  // 開催中タブ用。履歴データ（data）とは独立に読み込む。
+  live: { data: null, error: null, loading: false, fetchedAt: null },
 };
 
 const $app = () => document.getElementById('app');
@@ -212,11 +214,80 @@ function renderRanking(data, query = '') {
 }
 
 // ---------- ページ: 開催中 ----------
+// 大会詳細と同じ3段構成（チーム順位・個人順位・各卓の詳細）。優勝者の欄は出さない。
+// データは履歴スプレッドシートとは別の大会用スプレッドシートから取得し（js/live.js）、
+// 通算成績の集計には混ぜない。
+function fmtClock(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function renderLive() {
-  return `
+  if (!CONFIG.LIVE) {
+    return `
     <section class="live-box">
       <p>現在大会は開催されていません</p>
     </section>`;
+  }
+
+  const live = state.live;
+  const toolbar = `
+      <div class="live-toolbar">
+        <span class="live-updated">${live.fetchedAt ? `${fmtClock(live.fetchedAt)}更新` : ''}</span>
+        <button id="live-reload" class="reload-btn" type="button" ${live.loading ? 'disabled' : ''}>
+          ${live.loading ? '更新中...' : '↻ 最新の結果に更新'}
+        </button>
+      </div>`;
+
+  if (!live.data) {
+    if (live.error) {
+      return `
+    <section>
+      ${toolbar}
+      <div class="error-box">
+        <p>途中経過の読み込みに失敗しました。</p>
+        <p class="error-detail">${escapeHtml(live.error.message || String(live.error))}</p>
+      </div>
+    </section>`;
+    }
+    return `<section>${toolbar}<div class="loading-box"><div class="spinner"></div><p>途中経過を読み込み中...</p></div></section>`;
+  }
+
+  const d = live.data;
+  const total = d.matches.length;
+  return `
+    <section>
+      ${toolbar}
+      ${live.error ? `<p class="error-detail">更新に失敗しました（前回取得分を表示中）: ${escapeHtml(live.error.message || String(live.error))}</p>` : ''}
+      <h1 class="page-title">${escapeHtml(d.name)}<span class="live-badge">開催中</span></h1>
+      <p class="page-desc">${escapeHtml(d.dateText || '')} ／ 参加 ${d.participants}人 ／ 結果確定 ${d.confirmedCount}/${total}試合</p>
+
+      <h2 class="section-title">チーム順位</h2>
+      ${d.teamStandings.length ? renderTeamStandings(d.teamStandings, d.teamNames) : '<p class="empty-msg">データがありません。</p>'}
+
+      <h2 class="section-title">個人順位</h2>
+      ${d.individualStandings.length ? renderIndividualStandings(d.individualStandings, d.matchOrdinals, d.teamNames) : '<p class="empty-msg">データがありません。</p>'}
+      <p class="hint-msg">※順位表は結果が確定した卓のみで集計しています。</p>
+
+      <h2 class="section-title">各卓の詳細（全${total}試合）</h2>
+      <div class="card-list">${d.matches.map((m) => renderMatchCard(m, d.teamNames)).join('') || '<p class="empty-msg">対局データがありません。</p>'}</div>
+    </section>`;
+}
+
+// 開催中タブを開いたとき・更新ボタンを押したときに、大会用スプレッドシートを取り直す。
+async function refreshLive() {
+  if (!CONFIG.LIVE || state.live.loading) return;
+  state.live.loading = true;
+  render({ keepScroll: true });
+  try {
+    state.live.data = await loadLiveData();
+    state.live.error = null;
+    state.live.fetchedAt = new Date();
+  } catch (err) {
+    state.live.error = err;
+  }
+  state.live.loading = false;
+  if (parseHash().page === 'live') render({ keepScroll: true });
 }
 
 // ---------- ページ: 対戦成績 ----------
@@ -373,6 +444,39 @@ function renderIndividualStandings(individualStandings, matchOrdinals, teamNames
     </div>`;
 }
 
+// ---------- 大会詳細: 各卓の詳細 ----------
+// m.confirmed === false（開催中の大会でまだ結果が出ていない卓）は、名前とチームだけを座順で表示する。
+function renderMatchCard(m, teamNames) {
+  const pending = m.confirmed === false;
+  const rankHeaders = m.players.map((p) => `<th>${pending ? '' : `${p.rank}位`}</th>`).join('');
+  const nameCells = m.players.map((p) => `<td class="cell-name">${escapeHtml(p.name)}</td>`).join('');
+  const teamCells = m.players.map((p) => `<td>${teamBadge(p.teamCode, teamNames)}</td>`).join('');
+  const resultRows = pending
+    ? ''
+    : `
+            <tr><th>素点</th>${m.players.map((p) => `<td>${p.soten != null ? fmtNumber(p.soten * 100) : '-'}</td>`).join('')}</tr>
+            <tr><th>Pt</th>${m.players.map((p) => `<td>${fmtSheetPoint(p.point)}</td>`).join('')}</tr>`;
+
+  return `
+    <div class="card match-card${pending ? ' match-pending' : ''}">
+      <div class="match-head">第${m.matchNo % 100}試合${pending ? ' <span class="pending-label">未確定</span>' : ''}</div>
+      <div class="table-wrap">
+        <table class="data-table match-table keep-table">
+          <colgroup>
+            <col class="match-col-label"><col class="match-col-rank"><col class="match-col-rank"><col class="match-col-rank"><col class="match-col-rank">
+          </colgroup>
+          <thead>
+            <tr><th></th>${rankHeaders}</tr>
+          </thead>
+          <tbody>
+            <tr><th>名前</th>${nameCells}</tr>
+            <tr><th>チーム</th>${teamCells}</tr>${resultRows}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
 // ---------- ページ: 大会詳細 ----------
 function renderTournamentDetail(data, no) {
   const t = data.tournaments.find((x) => x.no === no);
@@ -386,38 +490,7 @@ function renderTournamentDetail(data, no) {
     data.deductions
   );
 
-  const matchesHtml = matches
-    .map((m) => {
-      const rankHeaders = m.players.map((p) => `<th>${p.rank}位</th>`).join('');
-      const nameCells = m.players.map((p) => `<td class="cell-name">${escapeHtml(p.name)}</td>`).join('');
-      const teamCells = m.players.map((p) => `<td>${teamBadge(p.teamCode, data.teamNames)}</td>`).join('');
-      const sotenCells = m.players
-        .map((p) => `<td>${p.soten != null ? fmtNumber(p.soten * 100) : '-'}</td>`)
-        .join('');
-      const pointCells = m.players.map((p) => `<td>${fmtSheetPoint(p.point)}</td>`).join('');
-
-      return `
-    <div class="card match-card">
-      <div class="match-head">第${m.matchNo % 100}試合</div>
-      <div class="table-wrap">
-        <table class="data-table match-table keep-table">
-          <colgroup>
-            <col class="match-col-label"><col class="match-col-rank"><col class="match-col-rank"><col class="match-col-rank"><col class="match-col-rank">
-          </colgroup>
-          <thead>
-            <tr><th></th>${rankHeaders}</tr>
-          </thead>
-          <tbody>
-            <tr><th>名前</th>${nameCells}</tr>
-            <tr><th>チーム</th>${teamCells}</tr>
-            <tr><th>素点</th>${sotenCells}</tr>
-            <tr><th>Pt</th>${pointCells}</tr>
-          </tbody>
-        </table>
-      </div>
-    </div>`;
-    })
-    .join('');
+  const matchesHtml = matches.map((m) => renderMatchCard(m, data.teamNames)).join('');
 
   return `
     <section>
@@ -459,7 +532,19 @@ function setActiveNav(page) {
   });
 }
 
-function render() {
+function render({ keepScroll = false } = {}) {
+  const route = parseHash();
+
+  // 開催中タブは大会用スプレッドシートだけで完結するので、履歴データの読み込みを待たない。
+  if (route.page === 'live') {
+    setActiveNav('live');
+    $app().innerHTML = renderLive();
+    const btn = document.getElementById('live-reload');
+    if (btn) btn.addEventListener('click', () => refreshLive());
+    if (!keepScroll) window.scrollTo(0, 0);
+    return;
+  }
+
   if (state.loadError) {
     $app().innerHTML = `
       <section class="error-box">
@@ -478,7 +563,6 @@ function render() {
     return;
   }
 
-  const route = parseHash();
   setActiveNav(route.page === 'tournament' ? 'home' : route.page);
 
   if (route.page === 'ranking') {
@@ -505,8 +589,6 @@ function render() {
       updateRankingBody();
     });
     document.getElementById('ranking-search').focus({ preventScroll: true });
-  } else if (route.page === 'live') {
-    $app().innerHTML = renderLive();
   } else if (route.page === 'h2h') {
     state.h2hSort = { key: 'games', dir: 'desc' };
     $app().innerHTML = renderH2H(state.data, route.name);
@@ -538,18 +620,23 @@ function render() {
 }
 
 async function init() {
-  window.addEventListener('hashchange', render);
+  window.addEventListener('hashchange', () => {
+    render();
+    if (parseHash().page === 'live') refreshLive();
+  });
   window.addEventListener('resize', fitScrollBoxes);
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', fitScrollBoxes);
   }
   render();
+  if (parseHash().page === 'live') refreshLive();
   try {
     state.data = await loadAllData();
   } catch (err) {
     state.loadError = err;
   }
-  render();
+  // 開催中タブを見ている間に履歴データが届いても、画面を描き直さない（スクロール位置を保つ）
+  if (parseHash().page !== 'live') render();
 }
 
 init();

@@ -216,22 +216,32 @@ function groupMatchesByTournament(results) {
 // 大会内の「チーム順位」「個人順位」を、運営スプレッドシートと同じ形式（合計/上位との差/着順回数）で集計する。
 // 個人順位の試合列は、卓ごとに割り振られる大会内の物理的な試合番号ではなく、
 // 各選手が「その日何試合目を打ったか」という個人ごとの通し番号（1,2,3...）で並べる。
-function computeTournamentStandings(results, tournamentNo, deductions = new Map()) {
+//
+// schedule（任意）は開催中の大会用。選手名 → { teamCode, matchNos: [その選手が打つ予定の試合番号] }。
+// 指定すると、まだ1試合も確定していない選手・チームも0点で表に並べ、
+// 試合列は「予定の何試合目か」で埋める（途中の卓が未確定でも後ろの列がずれないように）。
+function computeTournamentStandings(results, tournamentNo, deductions = new Map(), schedule = null) {
   const rows = results.filter((r) => r.tournamentNo === tournamentNo);
 
   const byPlayer = new Map();
-  for (const r of rows) {
-    if (!byPlayer.has(r.name)) {
-      byPlayer.set(r.name, {
-        name: r.name,
-        teamCode: r.teamCode,
+  const ensurePlayer = (name, teamCode) => {
+    if (!byPlayer.has(name)) {
+      byPlayer.set(name, {
+        name,
+        teamCode,
         total: 0,
         maxSoten: -Infinity,
         rankCounts: { 1: 0, 2: 0, 3: 0, 4: 0 },
         games: [],
       });
     }
-    const p = byPlayer.get(r.name);
+    return byPlayer.get(name);
+  };
+  if (schedule) {
+    for (const [name, s] of schedule) ensurePlayer(name, s.teamCode);
+  }
+  for (const r of rows) {
+    const p = ensurePlayer(r.name, r.teamCode);
     p.total += r.point;
     if (r.soten != null && r.soten > p.maxSoten) p.maxSoten = r.soten;
     if (r.rank >= 1 && r.rank <= 4) p.rankCounts[r.rank] += 1;
@@ -241,9 +251,13 @@ function computeTournamentStandings(results, tournamentNo, deductions = new Map(
   let maxGames = 0;
   const individualStandings = Array.from(byPlayer.values()).map((p) => {
     const orderedGames = p.games.slice().sort((a, b) => a.matchNo - b.matchNo);
-    maxGames = Math.max(maxGames, orderedGames.length);
+    const planned = schedule && schedule.get(p.name);
+    maxGames = Math.max(maxGames, planned ? planned.matchNos.length : orderedGames.length);
     const byMatch = new Map();
-    orderedGames.forEach((g, i) => byMatch.set(i + 1, { point: g.point, rank: g.rank }));
+    orderedGames.forEach((g, i) => {
+      const ordinal = planned && planned.matchNos.includes(g.matchNo) ? planned.matchNos.indexOf(g.matchNo) + 1 : i + 1;
+      byMatch.set(ordinal, { point: g.point, rank: g.rank });
+    });
     return {
       name: p.name,
       teamCode: p.teamCode,
@@ -261,12 +275,18 @@ function computeTournamentStandings(results, tournamentNo, deductions = new Map(
   });
 
   const byTeam = new Map();
+  const ensureTeam = (code) => {
+    if (!byTeam.has(code)) {
+      byTeam.set(code, { teamCode: code, total: 0, rankCounts: { 1: 0, 2: 0, 3: 0, 4: 0 } });
+    }
+    return byTeam.get(code);
+  };
+  if (schedule) {
+    for (const s of schedule.values()) if (s.teamCode) ensureTeam(s.teamCode);
+  }
   for (const r of rows) {
     if (!r.teamCode) continue;
-    if (!byTeam.has(r.teamCode)) {
-      byTeam.set(r.teamCode, { teamCode: r.teamCode, total: 0, rankCounts: { 1: 0, 2: 0, 3: 0, 4: 0 } });
-    }
-    const t = byTeam.get(r.teamCode);
+    const t = ensureTeam(r.teamCode);
     t.total += r.point;
     if (r.rank >= 1 && r.rank <= 4) t.rankCounts[r.rank] += 1;
   }

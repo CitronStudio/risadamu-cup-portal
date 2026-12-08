@@ -440,6 +440,50 @@ table.data-table.sticky-head thead th.col-name {
   font-size: 0.95rem;
 }
 
+/* 開催中タブ: 最上部の更新ボタンと「hh:mm更新」 */
+.live-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 2px 0 10px;
+}
+.live-updated {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.reload-btn {
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.reload-btn:disabled { opacity: 0.6; cursor: default; }
+.live-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e03131;
+  color: #fff;
+  font-size: 0.7rem;
+  vertical-align: middle;
+}
+.pending-label {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+.match-pending { opacity: 0.75; }
+
 .loading-box, .error-box {
   display: flex;
   flex-direction: column;
