@@ -25,15 +25,18 @@ const CONFIG = {
   // 大会が終わって履歴スプレッドシートへ結果を移したら LIVE: null にすること
   // （null の間は「現在大会は開催されていません」と表示される）。
   // 次の大会では SHEET_ID と各 gid（シートを開いたURLの gid=）・NAME を差し替える。
-  LIVE: {
-    NAME: '第14回りさだむ杯',
-    SHEET_ID: '1FbV_UfSRC5ZgJI6gAN7Oy-XiDTgmQPnpseBddux-1Ng',
-    GID: {
-      participants: 0,         // 参加者（日付・チーム名の取得に使用）
-      results: 1745820153,     // 結果入力
-      deduction: 1994962766,   // 減点
-    },
-  },
+  //
+  // 設定例（第14回のときの値。次の大会ではこれを参考に差し替えて null の代わりに書く）:
+  //   LIVE: {
+  //     NAME: '第14回りさだむ杯',
+  //     SHEET_ID: '1FbV_UfSRC5ZgJI6gAN7Oy-XiDTgmQPnpseBddux-1Ng',
+  //     GID: {
+  //       participants: 0,         // 参加者（日付・チーム名の取得に使用）
+  //       results: 1745820153,     // 結果入力
+  //       deduction: 1994962766,   // 減点
+  //     },
+  //   },
+  LIVE: null,
 
   // ページ本文中の文言に使う大会名（index.htmlのtitle/meta/h1は別途直接編集する）。
   SITE_NAME: 'りさだむ杯',
