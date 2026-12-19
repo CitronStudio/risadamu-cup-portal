@@ -248,14 +248,18 @@ function computeTournamentStandings(results, tournamentNo, deductions = new Map(
     p.games.push({ matchNo: r.matchNo, point: r.point, rank: r.rank });
   }
 
+  const startOverrides = (CONFIG.GAME_START_OVERRIDES || {})[tournamentNo] || {};
+
   let maxGames = 0;
   const individualStandings = Array.from(byPlayer.values()).map((p) => {
     const orderedGames = p.games.slice().sort((a, b) => a.matchNo - b.matchNo);
     const planned = schedule && schedule.get(p.name);
-    maxGames = Math.max(maxGames, planned ? planned.matchNos.length : orderedGames.length);
+    // 途中交代などで1試合目から打っていない選手は、指定列から並べる（表示位置のみ）
+    const offset = (startOverrides[p.name] || 1) - 1;
+    maxGames = Math.max(maxGames, planned ? planned.matchNos.length : offset + orderedGames.length);
     const byMatch = new Map();
     orderedGames.forEach((g, i) => {
-      const ordinal = planned && planned.matchNos.includes(g.matchNo) ? planned.matchNos.indexOf(g.matchNo) + 1 : i + 1;
+      const ordinal = planned && planned.matchNos.includes(g.matchNo) ? planned.matchNos.indexOf(g.matchNo) + 1 : offset + i + 1;
       byMatch.set(ordinal, { point: g.point, rank: g.rank });
     });
     return {
